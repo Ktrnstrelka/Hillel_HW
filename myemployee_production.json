@@ -1,0 +1,775 @@
+{
+	"info": {
+		"_postman_id": "4469fe32-d044-44ea-9284-a40a46107c52",
+		"name": "myemployee_production",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "25560373"
+	},
+	"item": [
+		{
+			"name": "Find Documents local AirBnb",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));",
+							"pm.test(\"Response is JSON\",   () => pm.response.to.be.json);",
+							"",
+							"let body;",
+							"try { body = pm.response.json(); }",
+							"catch (e) { pm.expect.fail(\"Response is not JSON\"); }",
+							"",
+							"let doc = Array.isArray(body) ? body[0] : body;",
+							"console.log(\"Doc sample:\", doc);",
+							"",
+							"pm.test(\"Has _id and listing_url fields\", function () {",
+							"  pm.expect(doc).to.be.an(\"object\");",
+							"  pm.expect(doc, \"missing _id\").to.have.property(\"_id\");",
+							"  pm.expect(doc, \"missing listing_url\").to.have.property(\"listing_url\");",
+							"});",
+							"",
+							"function extractId(v) {",
+							"  if (v == null) return null;",
+							"  if (typeof v === \"string\" || typeof v === \"number\") return String(v);",
+							"  if (typeof v === \"object\") {",
+							"    return v.$oid || v.$numberLong || v.$numberDecimal || v.value || JSON.stringify(v);",
+							"  }",
+							"  return String(v);",
+							"}",
+							"let id = extractId(doc._id);",
+							"",
+							"function tailFromUrl(u) {",
+							"  if (typeof u !== \"string\") return null;",
+							"  const clean = u.split(\"?\")[0].split(\"#\")[0];",
+							"  const segs = clean.split(\"/\").filter(Boolean);",
+							"  return segs.length ? segs[segs.length - 1] : null;",
+							"}",
+							"let urlTail = tailFromUrl(doc.listing_url);",
+							"",
+							"console.log(\"Extracted id:\", id, \"urlTail:\", urlTail);",
+							"",
+							"pm.collectionVariables.set(\"docId_local\", String(id));",
+							"",
+							"pm.test(\"Check _id equals number in listing_url\", function () {",
+							"  pm.expect(id, \"_id not present\").to.be.a(\"string\").and.not.empty;",
+							"  pm.expect(urlTail, \"listing_url tail not present\").to.be.a(\"string\").and.not.empty;",
+							"  pm.expect(id).to.eql(urlTail);",
+							"});",
+							"",
+							"let __body2;",
+							"try { __body2 = pm.response.json(); } catch(e){ pm.expect.fail(\"Response is not JSON\"); }",
+							"let d2 = Array.isArray(__body2) ? __body2[0] : __body2;",
+							"",
+							"const __isISO = (s) => typeof s === \"string\" && !isNaN(Date.parse(s));",
+							"const __isHttp = (u) => typeof u === \"string\" && /^https?:\\/\\/.+/i.test(u);",
+							"",
+							"pm.test(\"listing_url is valid URL\", () => {",
+							"  pm.expect(d2).to.have.property(\"listing_url\");",
+							"  pm.expect(__isHttp(d2.listing_url)).to.be.true;",
+							"});",
+							"",
+							"pm.test(\"[name is non-empty string\", () => {",
+							"  pm.expect(d2).to.have.property(\"name\");",
+							"  pm.expect(d2.name).to.be.a(\"string\").and.not.match(/^\\s*$/);",
+							"});",
+							"",
+							"pm.test(\"[minimum/maximum nights numeric and consistent]\", () => {",
+							"  pm.expect(d2).to.have.property(\"minimum_nights\");",
+							"  pm.expect(d2).to.have.property(\"maximum_nights\");",
+							"",
+							"  const minN = parseInt(d2.minimum_nights, 10);",
+							"  const maxN = parseInt(d2.maximum_nights, 10);",
+							"",
+							"  pm.expect(Number.isFinite(minN), \"min nights numeric\").to.be.true;",
+							"  pm.expect(Number.isFinite(maxN), \"max nights numeric\").to.be.true;",
+							"  pm.expect(minN, \"min >= 1\").to.be.at.least(1);",
+							"  pm.expect(maxN, \"max >= min\").to.be.at.least(minN);",
+							"",
+							"  pm.expect(maxN, \"max must not exceed 2000\").to.be.at.most(2000);",
+							"});",
+							"",
+							"",
+							"pm.test(\"key dates are ISO\", () => {",
+							"  [\"last_scraped\",\"calendar_last_scraped\",\"first_review\",\"last_review\"].forEach(k => {",
+							"    if (d2[k] !== undefined) pm.expect(__isISO(d2[k]), `${k} must be ISO`).to.be.true;",
+							"  });",
+							"});",
+							"",
+							"pm.test(\"date chronology makes sense\", () => {",
+							"  const fr = d2.first_review && new Date(d2.first_review).getTime();",
+							"  const lr = d2.last_review && new Date(d2.last_review).getTime();",
+							"  const ls = d2.last_scraped && new Date(d2.last_scraped).getTime();",
+							"  if (fr && lr) pm.expect(fr, \"first_review <= last_review\").to.be.at.most(lr);",
+							"  if (lr && ls) pm.expect(lr, \"last_review <= last_scraped\").to.be.at.most(ls);",
+							"});",
+							"",
+							"pm.test(\"[accommodates, beds, bedrooms consistent\", () => {",
+							"  pm.expect(d2).to.include.all.keys([\"accommodates\",\"bedrooms\",\"beds\"]);",
+							"  pm.expect(d2.accommodates).to.be.a(\"number\").and.at.least(1);",
+							"  pm.expect(d2.bedrooms).to.be.a(\"number\").and.at.least(0);",
+							"  pm.expect(d2.beds).to.be.a(\"number\").and.at.least(1);",
+							"  pm.expect(d2.accommodates, \"accommodates >= beds\").to.be.at.least(d2.beds);",
+							"  pm.expect(d2.beds, \"beds >= bedrooms\").to.be.at.least(d2.bedrooms);",
+							"});",
+							"",
+							"pm.test(\"[room_type is allowed value\", () => {",
+							"  const allowed = [\"Entire home/apt\",\"Private room\",\"Shared room\",\"Hotel room\"];",
+							"  pm.expect(d2).to.have.property(\"room_type\");",
+							"  pm.expect(allowed, \"room_type allowed\").to.include(d2.room_type);",
+							"});",
+							"",
+							"pm.test(\"property_type is non-empty string\", () => {",
+							"  pm.expect(d2).to.have.property(\"property_type\");",
+							"  pm.expect(d2.property_type).to.be.a(\"string\").and.not.match(/^\\s*$/);",
+							"});",
+							"",
+							"pm.test(\"bed_type is recognizable (if present)\", () => {",
+							"  const allowed = [\"Real Bed\",\"Futon\",\"Airbed\",\"Couch\",\"Pull-out Sofa\",\"Murphy bed\",\"Waterbed\"];",
+							"  if (d2.bed_type !== undefined) {",
+							"    pm.expect(allowed, \"bed_type allowed\").to.include(d2.bed_type);",
+							"  }",
+							"});",
+							"",
+							"pm.test(\"summary/description present and reasonable\", () => {",
+							"  if (typeof d2.summary === \"string\") {",
+							"    pm.expect(d2.summary.trim().length, \"summary length > 10\").to.be.above(10);",
+							"    pm.expect(d2.summary.length, \"summary length < 5000\").to.be.below(5000);",
+							"  }",
+							"  if (typeof d2.description === \"string\") {",
+							"    pm.expect(d2.description.trim().length, \"description length > 10\").to.be.above(10);",
+							"    pm.expect(d2.description.length, \"description length < 10000\").to.be.below(10000);",
+							"  }",
+							"});",
+							"",
+							"",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Access-Control-Request-Headers",
+						"value": "*"
+					},
+					{
+						"key": "api-key",
+						"value": "{{newAPIkey}}",
+						"disabled": true
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:3000/api/listingsAndReviews/search/query?bedrooms=1&accommodates=2",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"api",
+						"listingsAndReviews",
+						"search",
+						"query"
+					],
+					"query": [
+						{
+							"key": "bedrooms",
+							"value": "1"
+						},
+						{
+							"key": "accommodates",
+							"value": "2"
+						}
+					]
+				},
+				"description": "Generated from cURL: curl --location --request PUT 'http://localhost:3000/api/listingsAndReviews/68c9a60b29f824b1f4d2b020' \\\n--header 'Access-Control-Request-Headers: *' \\\n--header 'api-key: {{newAPIkey}}' \\\n--header 'Content-Type: application/json' \\\n--data-raw '{\n\"name\": \"Marcellus local test_update\",\n\"email\": \"Rafael9@yahoo.com\",\n\"password\": \"$2b$10$7w6pwaAKutqOUqihO8Xc..57hl0sTvIKGwqUK0Sxebe4Z3vnA0hv1\",\n\"__v\": 0\n}'"
+			},
+			"response": []
+		},
+		{
+			"name": "Find Doc by id",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200\", () => pm.response.to.have.status(200));",
+							"pm.test(\"Response is JSON\",   () => pm.response.to.be.json);",
+							"pm.test(\"Check fixed fields: accommodates, bedrooms, beds\", function () {",
+							"    let body = pm.response.json();  ",
+							"    let doc = Array.isArray(body) ? body[0] : body;  ",
+							"    pm.expect(doc).to.have.property(\"accommodates\", 2);",
+							"    pm.expect(doc).to.have.property(\"bedrooms\", 1);",
+							"    pm.expect(doc).to.have.property(\"beds\", 1);",
+							"});",
+							"",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Access-Control-Request-Headers",
+						"value": "*"
+					},
+					{
+						"key": "api-key",
+						"value": "{{newAPIkey}}"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:3000/api/:collection/:id",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"api",
+						":collection",
+						":id"
+					],
+					"variable": [
+						{
+							"key": "collection",
+							"value": "listingsAndReviews"
+						},
+						{
+							"key": "id",
+							"value": "{{docId_local}}"
+						}
+					]
+				},
+				"description": "Generated from cURL: curl --location --request PUT 'http://localhost:3000/api/listingsAndReviews/68c9a60b29f824b1f4d2b020' \\\n--header 'Access-Control-Request-Headers: *' \\\n--header 'api-key: {{newAPIkey}}' \\\n--header 'Content-Type: application/json' \\\n--data-raw '{\n\"name\": \"Marcellus local test_update\",\n\"email\": \"Rafael9@yahoo.com\",\n\"password\": \"$2b$10$7w6pwaAKutqOUqihO8Xc..57hl0sTvIKGwqUK0Sxebe4Z3vnA0hv1\",\n\"__v\": 0\n}'"
+			},
+			"response": []
+		},
+		{
+			"name": "Create Document local AirBnb",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200 or 201\", function () {",
+							"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+							"});",
+							"",
+							"pm.test(\"Response is JSON\", function () {",
+							"    pm.response.to.be.json;",
+							"});",
+							"",
+							"let resp = pm.response.json();",
+							"",
+							"pm.test(\"Response has expected fields\", function () {",
+							"    pm.expect(resp).to.have.property(\"_id\");",
+							"    pm.expect(resp).to.have.property(\"name\");",
+							"    pm.expect(resp).to.have.property(\"email\");",
+							"    pm.expect(resp).to.have.property(\"password\");",
+							"    pm.expect(resp).to.have.property(\"__v\");",
+							"    pm.expect(resp).to.have.property(\"createdAt\");",
+							"});",
+							"",
+							"pm.test(\"_id is string\", function () {",
+							"    pm.expect(resp._id).to.be.a(\"string\").and.not.empty;",
+							"});",
+							"",
+							"pm.test(\"name is non-empty string\", function () {",
+							"    pm.expect(resp.name).to.be.a(\"string\").and.not.empty;",
+							"});",
+							"",
+							"pm.test(\"email looks like email\", function () {",
+							"    pm.expect(resp.email).to.match(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/);",
+							"});",
+							"",
+							"pm.test(\"password is bcrypt-hash like\", function () {",
+							"    pm.expect(resp.password).to.match(/^\\$2[aby]\\$.{56}$/);",
+							"});",
+							"",
+							"pm.test(\"__v is number\", function () {",
+							"    pm.expect(resp.__v).to.be.a(\"number\");",
+							"});",
+							"",
+							"pm.test(\"createdAt is valid ISO date\", function () {",
+							"    pm.expect(!isNaN(Date.parse(resp.createdAt))).to.be.true;",
+							"});",
+							"",
+							"pm.collectionVariables.set(\"userId\", resp._id);",
+							"pm.collectionVariables.set(\"userName\", resp.name);",
+							"",
+							"console.log(\"Created user ID:\", resp._id, \"| Name:\", resp.name);",
+							"",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n\"name\": \"Birkin local test\",\n\"email\": \"Rafael9@yahoo.com\",\n\"password\": \"$2b$10$7w6pwaAKutqOUqihO8Xc..57hl0sTvIKGwqUK0Sxebe4Z3vnA0hv1\",\n\"__v\": 0\n}\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:3000/api/:collection",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"api",
+						":collection"
+					],
+					"variable": [
+						{
+							"key": "collection",
+							"value": "listingsAndReviews"
+						}
+					]
+				},
+				"description": "Generated from cURL: curl --location --request PUT 'http://localhost:3000/api/listingsAndReviews/68c9a60b29f824b1f4d2b020' \\\n--header 'Content-Type: application/json' \\\n--data-raw '{\n\"name\": \"Marcellus local test_update\",\n\"email\": \"Rafael9@yahoo.com\",\n\"password\": \"$2b$10$7w6pwaAKutqOUqihO8Xc..57hl0sTvIKGwqUK0Sxebe4Z3vnA0hv1\",\n\"__v\": 0\n}'"
+			},
+			"response": []
+		},
+		{
+			"name": "Find last created doc",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200 or 201\", function () {",
+							"    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+							"});",
+							"",
+							"pm.test(\"Response is JSON\", function () {",
+							"    pm.response.to.be.json;",
+							"});"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Access-Control-Request-Headers",
+						"value": "*"
+					},
+					{
+						"key": "api-key",
+						"value": "{{newAPIkey}}"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:3000/api/listingsAndReviews/search/query?name={{userName}}",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"api",
+						"listingsAndReviews",
+						"search",
+						"query"
+					],
+					"query": [
+						{
+							"key": "name",
+							"value": "{{userName}}"
+						}
+					]
+				},
+				"description": "Generated from cURL: curl --location --request PUT 'http://localhost:3000/api/listingsAndReviews/68c9a60b29f824b1f4d2b020' \\\n--header 'Access-Control-Request-Headers: *' \\\n--header 'api-key: {{newAPIkey}}' \\\n--header 'Content-Type: application/json' \\\n--data-raw '{\n\"name\": \"Marcellus local test_update\",\n\"email\": \"Rafael9@yahoo.com\",\n\"password\": \"$2b$10$7w6pwaAKutqOUqihO8Xc..57hl0sTvIKGwqUK0Sxebe4Z3vnA0hv1\",\n\"__v\": 0\n}'"
+			},
+			"response": []
+		},
+		{
+			"name": "Update last created doc Document local AirBnB",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"let resp = pm.response.json();",
+							"",
+							"pm.test(\"Status is 200\", () => {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"",
+							"pm.test(\"Response is JSON\", () => {",
+							"    pm.response.to.be.json;",
+							"});",
+							"",
+							"pm.test(\"Response has required fields\", () => {",
+							"    pm.expect(resp).to.include.keys([\"_id\", \"name\", \"email\", \"password\", \"__v\", \"createdAt\", \"updatedAt\"]);",
+							"});",
+							"",
+							"pm.test(\"_id is string\", () => {",
+							"    pm.expect(resp._id).to.be.a(\"string\").and.not.empty;",
+							"});",
+							"",
+							"pm.test(\"name is string\", () => {",
+							"    pm.expect(resp.name).to.be.a(\"string\").and.not.empty;",
+							"});",
+							"",
+							"pm.test(\"email looks like email\", () => {",
+							"    pm.expect(resp.email).to.match(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/);",
+							"});",
+							"",
+							"pm.test(\"password is bcrypt hash\", () => {",
+							"    pm.expect(resp.password).to.match(/^\\$2[aby]\\$.{56}$/);",
+							"});",
+							"",
+							"pm.test(\"__v is number\", () => {",
+							"    pm.expect(resp.__v).to.be.a(\"number\");",
+							"});",
+							"",
+							"pm.test(\"createdAt and updatedAt are valid ISO dates\", () => {",
+							"    pm.expect(!isNaN(Date.parse(resp.createdAt))).to.be.true;",
+							"    pm.expect(!isNaN(Date.parse(resp.updatedAt))).to.be.true;",
+							"});",
+							"",
+							"pm.test(\"updatedAt is after createdAt\", () => {",
+							"    const created = new Date(resp.createdAt).getTime();",
+							"    const updated = new Date(resp.updatedAt).getTime();",
+							"    pm.expect(updated, \"updatedAt must be >= createdAt\").to.be.at.least(created);",
+							"});",
+							"",
+							"pm.collectionVariables.set(\"userId\", resp._id);",
+							"pm.collectionVariables.set(\"userName\", resp.name);",
+							"",
+							"console.log(\"Updated user:\", resp._id, resp.name);",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n\"name\": \"Birkin local test_update\",\n\"email\": \"Rafael9@yahoo.com\",\n\"password\": \"$2b$10$7w6pwaAKutqOUqihO8Xc..57hl0sTvIKGwqUK0Sxebe4Z3vnA0hv1\",\n\"__v\": 0\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:3000/api/:collection/{{userId}}",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"api",
+						":collection",
+						"{{userId}}"
+					],
+					"variable": [
+						{
+							"key": "collection",
+							"value": "listingsAndReviews"
+						}
+					]
+				},
+				"description": "Generated from cURL: curl --location --request PUT 'http://localhost:3000/api/listingsAndReviews/68c9a60b29f824b1f4d2b020' \\\n--header 'Content-Type: application/json' \\\n--data-raw '{\n\"name\": \"Marcellus local test_update\",\n\"email\": \"Rafael9@yahoo.com\",\n\"password\": \"$2b$10$7w6pwaAKutqOUqihO8Xc..57hl0sTvIKGwqUK0Sxebe4Z3vnA0hv1\",\n\"__v\": 0\n}'"
+			},
+			"response": []
+		},
+		{
+			"name": "Delete Document local AirBnB",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"let resp = pm.response.json();",
+							"",
+							"// Базовые проверки",
+							"pm.test(\"Status is 200\", () => {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"",
+							"pm.test(\"Response has message\", () => {",
+							"    pm.expect(resp).to.have.property(\"message\");",
+							"});",
+							"",
+							"if (resp.message === \"Документ видалено\") {",
+							"    pm.test(\"Has deletedDocument object\", () => {",
+							"        pm.expect(resp).to.have.property(\"deletedDocument\");",
+							"        pm.expect(resp.deletedDocument).to.have.property(\"_id\");",
+							"    });",
+							"",
+							"    pm.test(\"Deleted document has expected fields\", () => {",
+							"        pm.expect(resp.deletedDocument).to.include.keys([",
+							"            \"_id\", \"name\", \"email\", \"password\", \"__v\", \"createdAt\", \"updatedAt\"",
+							"        ]);",
+							"    });",
+							"",
+							"    pm.collectionVariables.set(\"deletedUserId\", resp.deletedDocument._id);",
+							"",
+							"    console.log(\"Deleted user ID:\", resp.deletedDocument._id);",
+							"}",
+							"",
+							"",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "DELETE",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:3000/api/:collection/{{userId}}",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"api",
+						":collection",
+						"{{userId}}"
+					],
+					"variable": [
+						{
+							"key": "collection",
+							"value": "listingsAndReviews"
+						}
+					]
+				},
+				"description": "Generated from cURL: curl --location --request PUT 'http://localhost:3000/api/listingsAndReviews/68c9a60b29f824b1f4d2b020' \\\n--header 'Content-Type: application/json' \\\n--data-raw '{\n\"name\": \"Marcellus local test_update\",\n\"email\": \"Rafael9@yahoo.com\",\n\"password\": \"$2b$10$7w6pwaAKutqOUqihO8Xc..57hl0sTvIKGwqUK0Sxebe4Z3vnA0hv1\",\n\"__v\": 0\n}'"
+			},
+			"response": []
+		},
+		{
+			"name": "Delete Document local AirBnB Copy",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"let resp = pm.response.json();",
+							"",
+							"",
+							"pm.test(\"Status is 404\", () => {",
+							"    pm.response.to.have.status(404);",
+							"});",
+							"",
+							"pm.test(\"Response has message\", () => {",
+							"    pm.expect(resp).to.have.property(\"message\");",
+							"});",
+							"",
+							"if (resp.message === \"Документ видалено\") {",
+							"    pm.test(\"Has deletedDocument object\", () => {",
+							"        pm.expect(resp).to.have.property(\"deletedDocument\");",
+							"        pm.expect(resp.deletedDocument).to.have.property(\"_id\");",
+							"    });",
+							"",
+							"    pm.test(\"Deleted document has expected fields\", () => {",
+							"        pm.expect(resp.deletedDocument).to.include.keys([",
+							"            \"_id\", \"name\", \"email\", \"password\", \"__v\", \"createdAt\", \"updatedAt\"",
+							"        ]);",
+							"    });",
+							"",
+							"    pm.collectionVariables.set(\"deletedUserId\", resp.deletedDocument._id);",
+							"",
+							"    console.log(\"Deleted user ID:\", resp.deletedDocument._id);",
+							"}",
+							"if (resp.message === \"Документ не знайдено\") {",
+							"    pm.test(\"No deletedDocument field in not found response\", () => {",
+							"        pm.expect(resp).to.not.have.property(\"deletedDocument\");",
+							"    });",
+							"}",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "DELETE",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "http://localhost:3000/api/:collection/{{userId}}",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "3000",
+					"path": [
+						"api",
+						":collection",
+						"{{userId}}"
+					],
+					"variable": [
+						{
+							"key": "collection",
+							"value": "listingsAndReviews"
+						}
+					]
+				},
+				"description": "Generated from cURL: curl --location --request PUT 'http://localhost:3000/api/listingsAndReviews/68c9a60b29f824b1f4d2b020' \\\n--header 'Content-Type: application/json' \\\n--data-raw '{\n\"name\": \"Marcellus local test_update\",\n\"email\": \"Rafael9@yahoo.com\",\n\"password\": \"$2b$10$7w6pwaAKutqOUqihO8Xc..57hl0sTvIKGwqUK0Sxebe4Z3vnA0hv1\",\n\"__v\": 0\n}'"
+			},
+			"response": []
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "docId_local",
+			"value": ""
+		},
+		{
+			"key": "userId",
+			"value": ""
+		},
+		{
+			"key": "userName",
+			"value": ""
+		},
+		{
+			"key": "deletedUserId",
+			"value": ""
+		}
+	]
+}
